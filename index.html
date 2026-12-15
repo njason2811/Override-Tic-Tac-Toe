@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Override Tic-Tac-Toe</title>
+
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+        }
+
+        .game { text-align: center; padding: 15px; }
+
+        .board-area {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        #board { display: grid; gap: 5px; }
+
+        .cell {
+            width: 100px;
+            height: 100px;
+            font-size: 40px;
+            background: white;
+            border: 1px solid darkgray;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .cell:hover { background: #eeeeee; }
+
+        .size-4 .cell { width: 75px; height: 75px; font-size: 34px; }
+        .size-5 .cell { width: 58px; height: 58px; font-size: 28px; }
+
+        .bubbles {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .bubble {
+            width: 15px;
+            height: 15px;
+            border: 1px solid #222;
+            border-radius: 50%;
+            background: white;
+        }
+
+        .bubble.filled { background: #222; }
+
+        select {
+            padding: 9px 12px;
+            font-size: 15px;
+            border: 1px solid darkgray;
+            border-radius: 5px;
+        }
+
+        .action {
+            margin-top: 20px;
+            padding: 10px 18px;
+            background: #222;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .action:hover { background: #444; }
+
+        #game-screen { display: none; }
+
+        #rules { max-width: 300px; margin: 15px auto; color: #555; font-size: 14px; }
+
+        /* mobile */
+        @media (max-width: 480px) {
+            .cell { width: 80px; height: 80px; font-size: 35px; }
+            .size-4 .cell { width: 58px; height: 58px; font-size: 29px; }
+            .size-5 .cell { width: 45px; height: 45px; font-size: 24px; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="game">
+        <h1>Override Tic-Tac-Toe</h1>
+
+        <div id="setup">
+            <p>Choose board size</p>
+
+            <select id="board-size">
+                <option value="3">3 × 3</option>
+                <option value="4">4 × 4</option>
+                <option value="5">5 × 5</option>
+            </select>
+
+            <p id="rules"></p>
+            <button class="action" id="start">Start Game</button>
+        </div>
+
+        <div id="game-screen">
+            <p id="status"></p>
+
+            <div class="board-area">
+                <div>
+                    <strong>X</strong>
+                    <div class="bubbles" id="x-bubbles">
+                        <span class="bubble"></span>
+                        <span class="bubble"></span>
+                        <span class="bubble"></span>
+                    </div>
+                </div>
+
+                <div id="board"></div>
+
+                <div>
+                    <strong>O</strong>
+                    <div class="bubbles" id="o-bubbles">
+                        <span class="bubble"></span>
+                        <span class="bubble"></span>
+                        <span class="bubble"></span>
+                    </div>
+                </div>
+            </div>
+
+            <button class="action" id="restart">Main Menu</button>
+        </div>
+    </div>
+
+    <script>
+        const board = document.getElementById("board");
+        const statusText = document.getElementById("status");
+        const sizeSelect = document.getElementById("board-size");
+
+        // override = take one of the other player's squares
+        // bigger boards get more since the games last longer
+        // you can't override right after the other player did, so it can't go back and forth forever
+        const startingOverrides = { 3: 1, 4: 2, 5: 3 };
+
+        let cells;
+        let boardSize;
+        let currentPlayer;
+        let nextStarter = "X";
+        let gameOver;
+        let lastMoveWasOverride;
+        let overrides;
+
+        function updateRules() {
+            const n = startingOverrides[sizeSelect.value];
+            let text = "Each player gets " + n + " override";
+            if (n > 1) text += "s";
+
+            document.getElementById("rules").textContent =
+                text + " for the whole game. Click the other player's mark to take that square.";
+        }
+
+        function startGame() {
+            boardSize = Number(sizeSelect.value);
+            document.getElementById("setup").style.display = "none";
+            document.getElementById("game-screen").style.display = "block";
+            resetGame();
+        }
+
+        function resetGame() {
+            board.innerHTML = "";
+            board.className = "size-" + boardSize;
+            board.style.gridTemplateColumns = "repeat(" + boardSize + ", auto)";
+
+            for (let i = 0; i < boardSize * boardSize; i++) {
+                const cell = document.createElement("button");
+                cell.className = "cell";
+                cell.onclick = function() {
+                    makeMove(cell);
+                };
+                board.appendChild(cell);
+            }
+
+            cells = board.children;
+            const n = startingOverrides[boardSize];
+            overrides = { X: n, O: n };
+            gameOver = false;
+            lastMoveWasOverride = false;
+
+            // switch who goes first each game
+            currentPlayer = nextStarter;
+            nextStarter = nextStarter == "X" ? "O" : "X";
+
+            updateBubbles();
+            updateStatus();
+        }
+
+        function updateBubbles() {
+            fillBubbles("x-bubbles", overrides.X);
+            fillBubbles("o-bubbles", overrides.O);
+        }
+
+        function fillBubbles(id, count) {
+            const bubbles = document.getElementById(id).children;
+
+            for (let i = 0; i < bubbles.length; i++) {
+                // only show as many bubbles as this board size starts with
+                if (i < startingOverrides[boardSize]) {
+                    bubbles[i].style.display = "block";
+                } else {
+                    bubbles[i].style.display = "none";
+                }
+
+                if (i < count) {
+                    bubbles[i].className = "bubble filled";
+                } else {
+                    bubbles[i].className = "bubble";
+                }
+            }
+        }
+
+        // can't override right after the other player did
+        function canOverride() {
+        if (overrides[currentPlayer] == 0 || lastMoveWasOverride) return false;
+
+        for (let i = 0; i < cells.length; i++) {
+            if (cells[i].textContent != "" && cells[i].textContent != currentPlayer) return true;
+        }
+        return false;
+        }
+
+        function updateStatus() {
+            let text = "Player " + currentPlayer + "'s turn";
+
+            if (canOverride()) {
+                text += " — Override available";
+            } else if (overrides[currentPlayer] > 0) {
+                text += " — play a normal move";
+            }
+
+            statusText.textContent = text;
+        }
+
+        function hasWon(player) {
+            let diag1 = true;
+            let diag2 = true;
+
+            for (let i = 0; i < boardSize; i++) {
+                let row = true;
+                let col = true;
+
+                for (let j = 0; j < boardSize; j++) {
+                    if (cells[i * boardSize + j].textContent != player) row = false;
+                    if (cells[j * boardSize + i].textContent != player) col = false;
+                }
+
+                if (row || col) return true;
+
+                if (cells[i * boardSize + i].textContent != player) diag1 = false;
+                if (cells[i * boardSize + (boardSize - 1 - i)].textContent != player) diag2 = false;
+            }
+
+            return diag1 || diag2;
+        }
+
+        function boardFull() {
+            for (let i = 0; i < cells.length; i++) {
+                if (cells[i].textContent == "") return false;
+            }
+            return true;
+        }
+
+        function makeMove(cell) {
+            if (gameOver) return;
+
+            const isOverride = cell.textContent != "";
+
+            if (isOverride) {
+                if (!canOverride() || cell.textContent == currentPlayer) return;
+                overrides[currentPlayer]--;
+            }
+
+            cell.textContent = currentPlayer;
+            lastMoveWasOverride = isOverride;
+            updateBubbles();
+
+            if (hasWon(currentPlayer)) {
+                statusText.textContent = "Player " + currentPlayer + " wins!";
+                gameOver = true;
+                return;
+            }
+
+            currentPlayer = currentPlayer == "X" ? "O" : "X";
+            updateStatus();
+
+            // full board only counts as a draw if the next player can't override
+            if (boardFull() && !canOverride()) {
+                statusText.textContent = "It's a draw!";
+                gameOver = true;
+            }
+        }
+
+        sizeSelect.onchange = updateRules;
+        updateRules();
+
+        document.getElementById("start").onclick = startGame;
+        document.getElementById("restart").onclick = function() {
+            document.getElementById("game-screen").style.display = "none";
+            document.getElementById("setup").style.display = "block";
+        };
+    </script>
+
+</body>
+</html>
