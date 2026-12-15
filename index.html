@@ -16,6 +16,15 @@
             background: #f5f5f5;
         }
 
+        h1 {
+            font-size: 2.5em;
+        }
+
+        #start, #restart {
+            width: 120px;
+            height: 40px;
+        }
+
         .game { text-align: center; padding: 15px; }
 
         .board-area {
@@ -81,7 +90,7 @@
 
         #game-screen { display: none; }
 
-        #rules { max-width: 300px; margin: 15px auto; color: #555; font-size: 14px; }
+        #rules { max-width: 320px; margin: 15px auto; color: #555; font-size: 14px; }
 
         /* mobile */
         @media (max-width: 480px) {
@@ -98,7 +107,7 @@
         <h1>Override Tic-Tac-Toe</h1>
 
         <div id="setup">
-            <p>Choose board size</p>
+            <h4>Choose board size</h4>
 
             <select id="board-size">
                 <option value="3">3 × 3</option>
