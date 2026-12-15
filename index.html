@@ -155,7 +155,9 @@
 
         // override = take one of the other player's squares
         // bigger boards get more since the games last longer
-        // you can't override right after the other player did, so it can't go back and forth forever
+        // after you override you have to wait a turn before you can again,
+        // and the other player can't override you right back
+        // you also can't win with an override (without this the first player can always win)
         const startingOverrides = { 3: 1, 4: 2, 5: 3 };
 
         let cells;
@@ -163,7 +165,7 @@
         let currentPlayer;
         let nextStarter = "X";
         let gameOver;
-        let lastMoveWasOverride;
+        let overrodeLastTurn;
         let overrides;
 
         function updateRules() {
@@ -172,7 +174,8 @@
             if (n > 1) text += "s";
 
             document.getElementById("rules").textContent =
-                text + " for the whole game. Click the other player's mark to take that square.";
+                text + " for the whole game. Click the other player's mark to take that square. " +
+                "You can't win with an override, and after using one you have to wait a turn.";
         }
 
         function startGame() {
@@ -200,7 +203,7 @@
             const n = startingOverrides[boardSize];
             overrides = { X: n, O: n };
             gameOver = false;
-            lastMoveWasOverride = false;
+            overrodeLastTurn = { X: false, O: false };
 
             // switch who goes first each game
             currentPlayer = nextStarter;
@@ -234,23 +237,41 @@
             }
         }
 
-        // can't override right after the other player did
-        function canOverride() {
-        if (overrides[currentPlayer] == 0 || lastMoveWasOverride) return false;
-
-        for (let i = 0; i < cells.length; i++) {
-            if (cells[i].textContent != "" && cells[i].textContent != currentPlayer) return true;
+        // on cooldown if either player overrode on their last turn
+        function onCooldown() {
+            return overrodeLastTurn.X || overrodeLastTurn.O;
         }
-        return false;
+
+        // true if taking this square would give the current player a win
+        function overrideWins(cell) {
+            const old = cell.textContent;
+            cell.textContent = currentPlayer;
+            const wins = hasWon(currentPlayer);
+            cell.textContent = old;
+            return wins;
+        }
+
+        // need at least one of the other player's marks that you're allowed to take
+        function canOverride() {
+            if (overrides[currentPlayer] == 0 || onCooldown()) return false;
+
+            for (let i = 0; i < cells.length; i++) {
+                if (cells[i].textContent != "" && cells[i].textContent != currentPlayer && !overrideWins(cells[i])) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         function updateStatus() {
             let text = "Player " + currentPlayer + "'s turn";
 
-            if (canOverride()) {
+            if (overrides[currentPlayer] == 0) {
+                text += " — Out of overrides";
+            } else if (onCooldown()) {
+                text += " — Override on cooldown";
+            } else if (canOverride()) {
                 text += " — Override available";
-            } else if (overrides[currentPlayer] > 0) {
-                text += " — play a normal move";
             }
 
             statusText.textContent = text;
@@ -292,11 +313,17 @@
 
             if (isOverride) {
                 if (!canOverride() || cell.textContent == currentPlayer) return;
+
+                if (overrideWins(cell)) {
+                    statusText.textContent = "You can't win with an override, pick another square";
+                    return;
+                }
+
                 overrides[currentPlayer]--;
             }
 
             cell.textContent = currentPlayer;
-            lastMoveWasOverride = isOverride;
+            overrodeLastTurn[currentPlayer] = isOverride;
             updateBubbles();
 
             if (hasWon(currentPlayer)) {
